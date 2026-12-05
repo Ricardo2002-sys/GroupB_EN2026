@@ -447,6 +447,28 @@ cat(
 )
 ```
 
+Shapiro-Test
+
+```{r}
+modelo_habitat <- aov(altura_cm ~ calcada, data = dados)
+
+shapiro.test(residuals(modelo_habitat))
+```
+
+Podemos rejeitar H0
+
+```{r}
+# Sample sizes
+table(dados$calcada)
+
+# Residual distribution
+qqnorm(residuals(modelo_habitat))
+qqline(residuals(modelo_habitat))
+
+# Homogeneity of variances
+car::leveneTest(altura_cm ~ calcada, data = dados)
+```
+
 ANOVA
 
 ```{r}
