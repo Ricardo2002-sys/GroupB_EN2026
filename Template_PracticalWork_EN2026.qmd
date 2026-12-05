@@ -1,0 +1,539 @@
+---
+title: 'Como varia a altura de plantas espontâneas entre fendas de pavimento e solo exposto?'
+subtitle: "Explorando diferenças provocadas por estruturas antropomorficas"
+author: "Grupo B, Ricardo Pimenta, Tomás Branco, Diogo Barbosa"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+toc: true
+number-sections: true
+colorlinks: true
+format:
+  html: 
+    code-fold: true
+    html-math-method: katex
+    self-contained: true
+  pdf: 
+    geometry: 
+      - top=30mm
+      - left=20mm
+  docx: default
+editor: visual
+# csl: mee.csl
+# bibliography: ENrefs.bib
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+library(car)
+library(readr)
+
+```
+
+# Introduction (3/20)
+
+*This is a template for your work. You can delete the instructions, but nothing else. Instructions are in italic.*
+
+*Do not delete subheadings. If you do, the component associated with each subheading might not be considered in your final grade*
+
+*While you can add below anything you would like as Supplementary material, this component will not be graded. You are assessed by the material up to that section, with each component's weight being visible in front of each header*
+
+*Except any kind of Supplementary material, for which there is no limit but it is not graded, as noted above, **we expect to receive no more than 8 pages as a word docx**, including figures, tables and references*
+
+*Note that you can output the results as a .pdf, .docx or .html. For handing it in we will suggest you output a word file.*
+
+*This section text should be no more than 300 words*
+
+## Some tips
+
+These papers here might provide help and guidance for your task.
+
+- @Baillie2022 - how to start looking at the data
+
+- @Popovic2024 - overarching principles for reliable statistical ecology
+
+- @Zuur2009 - how to explore data before proper analysis
+
+- @Zuur2016 - how to report results from a regression analysis
+
+- @Broman2017 - how to organize data for further analysis
+
+These papers also provide a way for me to show you hot to have automatic references in this report. For that to happen, all the work you cite must be included in the file `ENrefs.bib`, in the bibtext format. This file as well as a formatting file `mee.cls` must be in the same folder as the quarto `.qmd` file. If you do not have a reference manager that handles `.bib` format, this is the time to get one. JABREF <https://www.jabref.org/>is a free reliable option.
+
+## The question (1/20)
+
+*State clearly your research question*
+
+## The data (1/20)
+
+*Provide the file names you handed in*
+
+- the data .xlsx:
+- the metadata .txt:
+- this report compiled as a .pdf (preferred)
+
+The data and all the files, including all the code, used for this project should be hosted in a github repository. This should be created under any user (if one of you has an account,m use it, if not, one of you must create one) and then in a repository named `Group*_EN2026PW.txt` where the "\*" is replaced by your moodle based group name.
+
+*Describe the variables collected, explaining clearly what they are*
+
+- Y response (continuous):
+
+- X1 explanatory (binary):
+
+- X2 explanatory (categorical):
+
+- X3 explanatory (continuous):
+
+*describe in the same format any additional variables you might have collected*
+
+# Methods (3/20)
+
+*Provide clear details of the sampling procedures, in particular how you chose the sampling units you chose and what have you considered to enforce randomization and avoid possible confounding factors*
+
+*This section text should be no more than 300 words*
+
+## Read the data in (1/20)
+
+*read the .xlsx into R*
+
+# Exploratory Data Analysis (4/20)
+
+*Explore the data visually and describe it using plots and summary statistics that you think are relevant, in particular highlighting results that might be relevant for your research question. No modelling or analysis is required/expected, but you can have models or analysis if you want.*
+
+*Include in here at the very least 3 graphics: y\~X1; Y\~X2 and Y\~X3, with appropriate labels, units and captions*
+
+ficheiro \<- "dados_limpos.xlsx"
+
+if (!file.exists(ficheiro)) {
+
+ficheiro \<- file.choose()
+
+}
+
+data \<- read_xlsx(
+
+ficheiro,
+
+skip = 0,
+
+check.names = FALSE,
+
+na.strings = c("", "NA", "N.A.")
+
+)
+
+\# Assign the correct column names
+
+names(data) \<- c(
+
+"id",
+
+"observer",
+
+"data",
+
+```{r}
+# Read the data
+ficheiro <- "dados_limpos.xlsx"
+
+if (!file.exists(ficheiro)) {
+  ficheiro <- file.choose()
+}
+
+data <- readxl::read_xlsx(
+  ficheiro,
+  skip = 0,
+  na = c("", "NA", "N.A.")
+)
+
+# Assign the correct column names
+names(data) <- c(
+  "id",
+  "observer",
+  "data",
+  "hora",
+  "local",
+  "calcada",
+  "especie",
+  "altura_cm",
+  "distancia_vizinho_cm",
+  "largura_fenda_mm"
+)
+
+# Clean and prepare the data
+dados <- data |>
+  mutate(
+    altura_cm = readr::parse_number(as.character(altura_cm)),
+    distancia_vizinho_cm = readr::parse_number(
+      as.character(distancia_vizinho_cm)
+    ),
+    largura_fenda_mm = readr::parse_number(
+      as.character(largura_fenda_mm)
+    ),
+    calcada = factor(
+      calcada,
+      levels = c(1, 0),
+      labels = c("Pavement crack", "Exposed soil")
+    ),
+    especie = str_to_lower(str_trim(especie))
+  ) |>
+  filter(
+    !is.na(altura_cm),
+    !str_detect(especie, "heliotropium")
+  ) |>
+  mutate(
+    especie = dplyr::recode(
+      especie,
+      "reichardia sp." = "Reichardia picroides",
+      "plantago sp." = "Plantago coronopus",
+      "erigeron sp." = "Erigeron bonariensis"
+    )
+  )
+
+# Check the resulting data
+glimpse(dados)
+
+# Numero de observacoes por tipo de habitat
+print(table(dados$calcada))
+
+# Estatisticas por habitat
+print(
+  dados |>
+    group_by(calcada) |>
+    summarise(
+      n = n(),
+      media = round(mean(altura_cm), 1),
+      dp = round(sd(altura_cm), 1),
+      mediana = round(median(altura_cm), 1),
+      .groups = "drop"
+    )
+)
+
+# Estatisticas por especie e habitat
+print(
+  dados |>
+    group_by(especie, calcada) |>
+    summarise(
+      n = n(),
+      media = round(mean(altura_cm), 1),
+      mediana = round(median(altura_cm), 1),
+      .groups = "drop"
+    )
+)
+
+
+```
+
+```{r}
+# Grafico 1: altura por habitat
+g1 <- ggplot(dados, aes(
+  x = calcada,
+  y = altura_cm,
+  fill = calcada
+)) +
+  geom_boxplot(
+    width = 0.5,
+    outlier.shape = NA,
+    alpha = 0.8
+  ) +
+  geom_jitter(
+    width = 0.12,
+    alpha = 0.4,
+    size = 1.8
+  ) +
+  labs(
+    x = NULL,
+    y = "Altura da planta (cm)"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    legend.position = "none",
+    panel.grid.major.x = element_blank()
+  )
+
+print(g1)
+
+ggsave(
+  "grafico_altura_habitat.png",
+  g1,
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+```
+
+```{r}
+# Grafico 1: altura por habitat
+g1 <- ggplot(dados, aes(
+  x = calcada,
+  y = altura_cm,
+  fill = calcada
+)) +
+  geom_violin(
+    width = 0.5,
+    outlier.shape = NA,
+    alpha = 0.8
+  ) +
+  geom_jitter(
+    width = 0.12,
+    alpha = 0.4,
+    size = 1.8
+  ) +
+  labs(
+    x = NULL,
+    y = "Altura da planta (cm)"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    legend.position = "none",
+    panel.grid.major.x = element_blank()
+  )
+
+print(g1)
+
+ggsave(
+  "grafico_altura_habitat_violin.png",
+  g1,
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+```
+
+```{r}
+# Grafico 2: altura por especie e habitat
+g2 <- ggplot(dados, aes(
+  x = calcada,
+  y = altura_cm,
+  fill = calcada
+)) +
+  geom_boxplot(
+    width = 0.6,
+    outlier.shape = NA,
+    alpha = 0.85
+  ) +
+  geom_jitter(
+    width = 0.12,
+    alpha = 0.35,
+    size = 1.4
+  ) +
+  facet_wrap(
+    ~ especie,
+    scales = "free_y",
+    labeller = labeller(
+      especie = label_wrap_gen(width = 14)
+    )
+  ) +
+  labs(
+    x = NULL,
+    y = "Altura da planta (cm)"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(face = "italic", size = 15),
+    panel.grid.major.x = element_blank()
+  )
+
+print(g2)
+
+ggsave(
+  "grafico_altura_especie.png",
+  g2,
+  width = 10,
+  height = 5,
+  dpi = 300
+)
+
+```
+
+```{r}
+# Grafico 2: altura por especie e habitat em violino
+g2 <- ggplot(dados, aes(
+  x = calcada,
+  y = altura_cm,
+  fill = calcada
+)) +
+  geom_violin(
+    width = 0.6,
+    outlier.shape = NA,
+    alpha = 0.85
+  ) +
+  geom_jitter(
+    width = 0.12,
+    alpha = 0.35,
+    size = 1.4
+  ) +
+  facet_wrap(
+    ~ especie,
+    scales = "free_y",
+    labeller = labeller(
+      especie = label_wrap_gen(width = 14)
+    )
+  ) +
+  labs(
+    x = NULL,
+    y = "Altura da planta (cm)"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(face = "italic", size = 15),
+    panel.grid.major.x = element_blank()
+  )
+
+print(g2)
+
+ggsave(
+  "grafico_altura_especie_violin.png",
+  g2,
+  width = 10,
+  height = 5,
+  dpi = 300
+)
+```
+
+```{r}
+# Grafico 3: altura vs distancia a planta vizinha
+g3 <- ggplot(
+  dados |> filter(
+    !is.na(distancia_vizinho_cm),
+    distancia_vizinho_cm > 0
+  ),
+  aes(
+    x = distancia_vizinho_cm,
+    y = altura_cm,
+    colour = calcada
+  )
+) +
+  geom_point(
+    alpha = 0.7,
+    size = 2.5
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    linewidth = 1
+  ) +
+  scale_x_log10() +
+  labs(
+    x = "Distancia a planta vizinha (cm, escala logaritmica)",
+    y = "Altura da planta (cm)",
+    colour = "Habitat"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    legend.position = "top"
+  )
+print(g3)
+
+ggsave(
+  "grafico_altura_distancia.png",
+  g3,
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+```
+
+```{r}
+
+cat(
+  "Feito! Os 3 graficos ficaram em:",
+  getwd(),
+  "\n"
+)
+```
+
+ANOVA
+
+```{r}
+dados |>
+  group_by(calcada) |>
+  summarise(
+    n = n(),
+    mean = mean(altura_cm, na.rm = TRUE),
+    sd = sd(altura_cm, na.rm = TRUE),
+    median = median(altura_cm, na.rm = TRUE),
+    IQR = IQR(altura_cm, na.rm = TRUE)
+  )
+```
+
+```{r}
+modelo_habitat <- aov(altura_cm ~ calcada, data = dados)
+
+# Normality of residuals
+shapiro.test(residuals(modelo_habitat))
+
+# Homogeneity of variances
+car::leveneTest(altura_cm ~ calcada, data = dados)
+```
+
+```{r}
+summary(modelo_habitat)
+```
+
+```{r}
+##nao sei propriamente oq e isto mas o chat sugeriu
+par(mfrow = c(1, 2))
+
+plot(modelo_habitat, which = 1) # Residuals vs fitted
+plot(modelo_habitat, which = 2) # Normal Q-Q plot
+
+par(mfrow = c(1, 1))
+```
+
+```{r}
+##two way anova
+modelo_especies <- aov(
+  altura_cm ~ calcada * especie,
+  data = dados
+)
+
+summary(modelo_especies)
+```
+
+```{r}
+dados_cor <- dados |>
+  filter(
+    !is.na(altura_cm),
+    !is.na(distancia_vizinho_cm),
+    distancia_vizinho_cm > 0
+  )
+
+cor.test(
+  dados_cor$altura_cm,
+  dados_cor$distancia_vizinho_cm,
+  method = "spearman"
+)
+```
+
+# Discussion (4/20)
+
+*Add any relevant insights and discussion topics here*
+
+*This section text should be no more than 300 words*
+
+## Answering the question (1/20)
+
+*Describe if your data contained relevant information to answer the initial question, what were your conclusions and discuss the results given other references on the topic.*
+
+*This section text should be no more than 200 words*
+
+## If repeating the work (1/20)
+
+*Briefly describe if you repeated the work, what would you do differently? Did new questions arise? What other questions might you try to answer?*
+
+*Keep the text within the maximum 300 words*
+
+# Data collection
+
+This is not a grade section but it is mandatory. It does not contribute to the page limits above. Provide here photograph evidence of the data collection stage. We want to see you all collecting the data, the data collection setting, organisms, layout etc, and hopefully you having some fun while doing it. There is no limit to the number of photos provided, but we expect to see 3-5 photos at least where all members of the group appear in at least 1 photo.
+
+![An example figure: Rímel doing data collection at the beach](examplefig.png)
+
+# References (1/20)
+
+*The cited references will appear here, already formatted using the Methods in Ecology and Evolution format (as per the instructions in the file mee.cls, which you do not need to touch). Use references to frame the problem, to support you research question and or discussing the results.*
